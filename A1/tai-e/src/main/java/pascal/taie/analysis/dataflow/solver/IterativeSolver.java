@@ -39,6 +39,61 @@ class IterativeSolver<Node, Fact> extends Solver<Node, Fact> {
 
     @Override
     protected void doSolveBackward(CFG<Node> cfg, DataflowResult<Node, Fact> result) {
-        // TODO - finish me
+        /*
+         * Indicates whether any data-flow fact was modified in the last iteration.
+         * If no modification happens in a full pass, a fixpoint is reached.
+         */
+        boolean modified = true;
+
+        /*
+         * Iterate until the data-flow facts stabilize (fixpoint).
+         */
+        while (modified) {
+            /*
+             * Assume no changes in this iteration.
+             * If any node updates its IN fact, this will be set to true.
+             */
+            modified = false;
+
+            /*
+             * Traverse all CFG nodes.
+             * (Order does not affect correctness, only convergence speed.)
+             */
+            for (Node node: cfg.getNodes()) {
+                /*
+                 * Skip the EXIT node.
+                 *
+                 * Reason:
+                 *   IN[exit] is the boundary fact in backward analysis
+                 *   and must not be recomputed by the transfer function.
+                 */
+                if (!cfg.isExit(node)) {
+                    /*
+                     * Step 1: Compute OUT[node].
+                     *
+                     * For backward analysis:
+                     *   OUT[node] is the meet (e.g., union) of IN facts
+                     *   of all successor nodes.
+                     */
+                    for (Node successor : cfg.getSuccsOf(node)) {
+                        analysis.meetInto(
+                                result.getInFact(successor),
+                                result.getOutFact(node));
+                    }
+                    /*
+                     * Step 2: Apply the transfer function.
+                     *
+                     * transferNode computes:
+                     *   IN[node] = f(node, OUT[node])
+                     *
+                     * It returns true if IN[node] changes.
+                     */
+                    modified |= analysis.transferNode(
+                            node,
+                            result.getInFact(node),
+                            result.getOutFact(node));
+                }
+            }
+        }
     }
 }
